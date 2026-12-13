@@ -427,8 +427,8 @@ select.cell { -webkit-appearance: none; appearance: none; cursor: pointer; }
 .purpose strong { font-weight: 600; font-size: 15px; letter-spacing: -.02em; }
 .purpose small { color: #6b6b72; font-size: 12.5px; }
 
-/* edit card page: card on top, pinned while you scroll (solid background so fields slide under it) */
+/* edit card page: card on top, scrolls away normally */
 .card-edit-page { max-width: 760px; }
-.card-preview { position: sticky; top: 0; z-index: 6; margin: 0 -22px; padding: calc(var(--safe-t) + 10px) 22px 14px; background: var(--bg); border-bottom: 1.5px solid #ebe7dc; }
+.card-preview { padding: 0 0 14px; }
 .card-preview .id-card { max-width: 440px; margin: 0 auto; }
 @media (max-width: 480px) { .card-preview .id-card { max-width: 320px; } }
