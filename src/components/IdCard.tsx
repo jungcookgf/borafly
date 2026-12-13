@@ -61,6 +61,7 @@ export const IdCard = forwardRef<HTMLDivElement, { card: IdCardT }>(function IdC
         color: c.text,
       }}
     >
+      <div className="id-inner">
       <Photo card={card} />
       <div className="id-info">
         <div className="id-emblem">
@@ -81,6 +82,7 @@ export const IdCard = forwardRef<HTMLDivElement, { card: IdCardT }>(function IdC
             </div>
           ))}
         </dl>
+      </div>
       </div>
     </div>
   )
