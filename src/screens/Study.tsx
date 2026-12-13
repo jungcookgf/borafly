@@ -1,0 +1,410 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useStore } from '../lib/store'
+import type { StudyItem, StudyStatus } from '../lib/types'
+import { download, shortDate, todayYmd, uid } from '../lib/utils'
+import { PASTE_COLUMNS, parsePastedRows, statusMeta, STATUSES, studyCsv } from '../lib/study'
+import { Icon } from '../components/Icon'
+import { Field, Menu, Sheet, toast } from '../components/ui'
+
+type SortKey = 'created' | 'subject' | 'discipline' | 'module' | 'topic' | 'material' | 'status' | 'due'
+const COLS: { key: SortKey; label: string; cls: string }[] = [
+  { key: 'subject', label: 'Subject', cls: 'c-subject' },
+  { key: 'discipline', label: 'Discipline', cls: 'c-disc' },
+  { key: 'module', label: 'Module', cls: 'c-mod' },
+  { key: 'topic', label: 'Topic', cls: 'c-topic' },
+  { key: 'material', label: 'Book / file', cls: 'c-mat' },
+  { key: 'status', label: 'Status', cls: 'c-status' },
+  { key: 'due', label: 'Date', cls: 'c-due' },
+]
+
+export function StatusSelect({ value, onChange }: { value: StudyStatus; onChange: (s: StudyStatus) => void }) {
+  return (
+    <select
+      className="status-select"
+      style={{ background: statusMeta(value).color }}
+      value={value}
+      onChange={(e) => onChange(e.target.value as StudyStatus)}
+      onClick={(e) => e.stopPropagation()}
+    >
+      {STATUSES.map((s) => (
+        <option key={s.value} value={s.value}>
+          {s.label}
+        </option>
+      ))}
+    </select>
+  )
+}
+
+export default function Study() {
+  const { state, update } = useStore()
+  const [statusFilter, setStatusFilter] = useState<StudyStatus | 'all'>('all')
+  const [subject, setSubject] = useState<string>(() => sessionStorage.getItem('study-subject') ?? '')
+  const [q, setQ] = useState('')
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'created', dir: 1 })
+  const [edit, setEdit] = useState<StudyItem | null>(null)
+  const [pasteOpen, setPasteOpen] = useState(false)
+  const focusId = useRef<string | null>(null)
+
+  useEffect(() => {
+    sessionStorage.setItem('study-subject', subject)
+  }, [subject])
+
+  const courseName = (id?: string) => state.courses.find((c) => c.id === id)?.name ?? ''
+  const scoped = state.study.filter((i) => !subject || i.courseId === subject)
+
+  const rows = useMemo(() => {
+    const needle = q.trim().toLowerCase()
+    const list = scoped.filter(
+      (i) =>
+        (statusFilter === 'all' || i.status === statusFilter) &&
+        (!needle ||
+          [courseName(i.courseId), i.discipline, i.module, i.topic, i.material, i.notes].some((v) => v?.toLowerCase().includes(needle))),
+    )
+    const val = (i: StudyItem): string | number => {
+      switch (sort.key) {
+        case 'subject': return courseName(i.courseId).toLowerCase()
+        case 'status': return STATUSES.findIndex((s) => s.value === i.status)
+        case 'due': return i.due ?? '9999'
+        case 'created': return i.createdAt
+        default: return (i[sort.key] ?? '').toLowerCase()
+      }
+    }
+    return [...list].sort((a, b) => {
+      const x = val(a)
+      const y = val(b)
+      return (x < y ? -1 : x > y ? 1 : a.createdAt - b.createdAt) * sort.dir
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.study, state.courses, statusFilter, subject, q, sort])
+
+  // autocomplete lists, like a spreadsheet remembering what you typed
+  const uniq = (vals: (string | undefined)[]) => [...new Set(vals.filter((v): v is string => !!v?.trim()))].sort()
+  const disciplines = uniq(state.study.map((i) => i.discipline))
+  const modules = uniq(state.study.map((i) => i.module))
+  const materials = uniq([...state.study.map((i) => i.material), ...state.files.map((f) => f.name)])
+
+  const patch = (id: string, p: Partial<StudyItem>) =>
+    update((s) => ({ ...s, study: s.study.map((i) => (i.id === id ? { ...i, ...p } : i)) }))
+
+  const addRow = () => {
+    const last = rows[rows.length - 1]
+    const item: StudyItem = {
+      id: uid(),
+      courseId: subject || last?.courseId,
+      discipline: last?.discipline,
+      module: last?.module,
+      topic: '',
+      status: 'not_started',
+      createdAt: Date.now(),
+    }
+    focusId.current = item.id
+    if (statusFilter !== 'all' && statusFilter !== 'not_started') setStatusFilter('all')
+    update((s) => ({ ...s, study: [...s.study, item] }))
+  }
+  useEffect(() => {
+    if (!focusId.current) return
+    const el = document.querySelector<HTMLInputElement>(`[data-topic="${focusId.current}"]`)
+    if (el) {
+      el.focus()
+      focusId.current = null
+    }
+  })
+
+  const remove = (id: string) => update((s) => ({ ...s, study: s.study.filter((i) => i.id !== id) }))
+
+  const counts = Object.fromEntries(STATUSES.map((s) => [s.value, scoped.filter((i) => i.status === s.value).length])) as Record<StudyStatus, number>
+  const total = scoped.length
+  const pct = total ? Math.round((counts.done / total) * 100) : 0
+  const qTotal = scoped.reduce((n, i) => n + (i.questions ?? 0), 0)
+  const qRight = scoped.reduce((n, i) => n + (i.correct ?? 0), 0)
+
+  const sortBy = (key: SortKey) => setSort((s) => (s.key === key ? { key, dir: (s.dir * -1) as 1 | -1 } : { key, dir: 1 }))
+
+  return (
+    <div className="page study-page">
+      <header className="page-head">
+        <h1 className="serif big">Study plan</h1>
+        <Menu
+          items={[
+            { label: 'Paste rows from Sheets / Excel', onClick: () => setPasteOpen(true) },
+            {
+              label: 'Export as spreadsheet (.csv)',
+              onClick: () => download(new Blob([studyCsv(rows, state.courses)], { type: 'text/csv' }), 'borafly-study-plan.csv'),
+            },
+            { label: 'Sort by date added', onClick: () => setSort({ key: 'created', dir: 1 }) },
+          ]}
+        />
+      </header>
+
+      <section className="study-summary">
+        <div className="sum-top">
+          <div>
+            <strong className="sum-pct">{pct}%</strong>
+            <span className="muted"> done · {counts.done} of {total} topics</span>
+          </div>
+          {qTotal > 0 && (
+            <span className="sum-q">
+              ✏️ {qRight}/{qTotal} right ({Math.round((qRight / qTotal) * 100)}%)
+            </span>
+          )}
+        </div>
+        <div className="stack-bar">
+          {STATUSES.map((s) =>
+            counts[s.value] ? <div key={s.value} style={{ flex: counts[s.value], background: s.color }} title={`${s.label}: ${counts[s.value]}`} /> : null,
+          )}
+          {total === 0 && <div style={{ flex: 1, background: '#f2f0ea' }} />}
+        </div>
+        <div className="status-chips">
+          <button className={statusFilter === 'all' ? 'on' : ''} onClick={() => setStatusFilter('all')}>
+            All <b>{total}</b>
+          </button>
+          {STATUSES.map((s) => (
+            <button
+              key={s.value}
+              className={statusFilter === s.value ? 'on' : ''}
+              style={{ ['--c' as string]: s.color }}
+              onClick={() => setStatusFilter(statusFilter === s.value ? 'all' : s.value)}
+            >
+              <i /> {s.label} <b>{counts[s.value]}</b>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <div className="study-filters">
+        <select className="input subject-filter" value={subject} onChange={(e) => setSubject(e.target.value)}>
+          <option value="">All subjects</option>
+          {state.courses.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+        <label className="search slim">
+          <Icon name="search" size={20} />
+          <input placeholder="Search topic, book, module…" value={q} onChange={(e) => setQ(e.target.value)} />
+        </label>
+      </div>
+
+      <div className="sheet-wrap">
+        <table className="study-table">
+          <thead>
+            <tr>
+              {COLS.map((c) => (
+                <th key={c.key} className={c.cls} onClick={() => sortBy(c.key)}>
+                  {c.label}
+                  {sort.key === c.key && <span className="sort">{sort.dir === 1 ? '↑' : '↓'}</span>}
+                </th>
+              ))}
+              <th className="c-q">Questions</th>
+              <th className="c-act" />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((i) => {
+              const late = i.due && i.status !== 'done' && i.due < todayYmd()
+              return (
+                <tr key={i.id} className={i.status === 'done' ? 'is-done' : ''}>
+                  <td className="c-subject">
+                    <select className="cell" value={i.courseId ?? ''} onChange={(e) => patch(i.id, { courseId: e.target.value || undefined })}>
+                      <option value="">—</option>
+                      {state.courses.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className="c-disc">
+                    <input className="cell" list="dl-disc" value={i.discipline ?? ''} onChange={(e) => patch(i.id, { discipline: e.target.value })} />
+                  </td>
+                  <td className="c-mod">
+                    <input className="cell" list="dl-mod" value={i.module ?? ''} onChange={(e) => patch(i.id, { module: e.target.value })} />
+                  </td>
+                  <td className="c-topic">
+                    <input className="cell strong" data-topic={i.id} placeholder="Topic" value={i.topic} onChange={(e) => patch(i.id, { topic: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && addRow()} />
+                  </td>
+                  <td className="c-mat">
+                    <input className="cell" list="dl-mat" value={i.material ?? ''} onChange={(e) => patch(i.id, { material: e.target.value })} />
+                  </td>
+                  <td className="c-status">
+                    <StatusSelect value={i.status} onChange={(status) => patch(i.id, { status })} />
+                  </td>
+                  <td className={`c-due ${late ? 'late' : ''}`}>
+                    <input type="date" className="cell" value={i.due ?? ''} onChange={(e) => patch(i.id, { due: e.target.value || undefined })} />
+                  </td>
+                  <td className="c-q">
+                    <span className="q-cell">
+                      <input className="cell num" inputMode="numeric" placeholder="✓" value={i.correct ?? ''} onChange={(e) => patch(i.id, { correct: num(e.target.value) })} />
+                      /
+                      <input className="cell num" inputMode="numeric" placeholder="#" value={i.questions ?? ''} onChange={(e) => patch(i.id, { questions: num(e.target.value) })} />
+                    </span>
+                  </td>
+                  <td className="c-act">
+                    <button className="icon-btn" onClick={() => setEdit(i)} aria-label="Open">
+                      <Icon name="edit" size={18} />
+                    </button>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+        <button className="add-row" onClick={addRow}>
+          <Icon name="plus" size={18} stroke={2.2} /> New row
+        </button>
+      </div>
+
+      {state.study.length === 0 && (
+        <div className="empty">
+          <div className="empty-emoji">📚</div>
+          <p>
+            Plan your vestibular studies like a spreadsheet:
+            <br />
+            subject, module, topic, book — and a status for each.
+          </p>
+          <div className="row-gap">
+            <button className="btn yellow" onClick={addRow}>
+              <Icon name="plus" size={20} stroke={2.4} /> First row
+            </button>
+            <button className="btn outline" onClick={() => setPasteOpen(true)}>
+              Paste from Sheets
+            </button>
+          </div>
+        </div>
+      )}
+
+      <datalist id="dl-disc">{disciplines.map((v) => <option key={v} value={v} />)}</datalist>
+      <datalist id="dl-mod">{modules.map((v) => <option key={v} value={v} />)}</datalist>
+      <datalist id="dl-mat">{materials.map((v) => <option key={v} value={v} />)}</datalist>
+
+      <RowSheet item={edit} onClose={() => setEdit(null)} onDelete={(id) => (remove(id), setEdit(null))} />
+      <PasteSheet open={pasteOpen} onClose={() => setPasteOpen(false)} />
+    </div>
+  )
+}
+
+const num = (v: string) => {
+  const n = parseInt(v.replace(/\D/g, ''), 10)
+  return Number.isNaN(n) ? undefined : n
+}
+
+function RowSheet({ item, onClose, onDelete }: { item: StudyItem | null; onClose: () => void; onDelete: (id: string) => void }) {
+  const { state, update } = useStore()
+  const live = item ? state.study.find((i) => i.id === item.id) : undefined
+  if (!live) return null
+  const set = (p: Partial<StudyItem>) => update((s) => ({ ...s, study: s.study.map((i) => (i.id === live.id ? { ...i, ...p } : i)) }))
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title={live.topic || 'Topic'}
+      footer={
+        <>
+          <button className="btn ghost danger" onClick={() => onDelete(live.id)}>
+            <Icon name="trash" size={18} /> Delete row
+          </button>
+          <button className="btn dark" onClick={onClose}>
+            Done
+          </button>
+        </>
+      }
+    >
+      <Field label="Topic">
+        <input className="input" value={live.topic} onChange={(e) => set({ topic: e.target.value })} />
+      </Field>
+      <Field label="Status">
+        <div className="status-chips pick">
+          {STATUSES.map((s) => (
+            <button key={s.value} className={live.status === s.value ? 'on' : ''} style={{ ['--c' as string]: s.color }} onClick={() => set({ status: s.value })}>
+              <i /> {s.label}
+            </button>
+          ))}
+        </div>
+      </Field>
+      <div className="two-col">
+        <Field label="Subject">
+          <select className="input" value={live.courseId ?? ''} onChange={(e) => set({ courseId: e.target.value || undefined })}>
+            <option value="">—</option>
+            {state.courses.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Discipline">
+          <input className="input" list="dl-disc" value={live.discipline ?? ''} onChange={(e) => set({ discipline: e.target.value })} />
+        </Field>
+        <Field label="Module">
+          <input className="input" list="dl-mod" value={live.module ?? ''} onChange={(e) => set({ module: e.target.value })} />
+        </Field>
+        <Field label="Book / file">
+          <input className="input" list="dl-mat" value={live.material ?? ''} onChange={(e) => set({ material: e.target.value })} />
+        </Field>
+        <Field label="Date">
+          <input type="date" className="input" value={live.due ?? ''} onChange={(e) => set({ due: e.target.value || undefined })} />
+        </Field>
+        <Field label="Questions (right / total)">
+          <span className="row-gap">
+            <input className="input" inputMode="numeric" value={live.correct ?? ''} onChange={(e) => set({ correct: num(e.target.value) })} />
+            /
+            <input className="input" inputMode="numeric" value={live.questions ?? ''} onChange={(e) => set({ questions: num(e.target.value) })} />
+          </span>
+        </Field>
+      </div>
+      <Field label="Notes">
+        <textarea className="input" rows={3} value={live.notes ?? ''} onChange={(e) => set({ notes: e.target.value })} />
+      </Field>
+      {live.due && <p className="muted small">Planned for {shortDate(live.due)}</p>}
+    </Sheet>
+  )
+}
+
+function PasteSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { state, update } = useStore()
+  const [text, setText] = useState('')
+  const preview = text.trim() ? parsePastedRows(text, state.courses) : null
+  const add = () => {
+    if (!preview?.items.length) return
+    update((s) => ({ ...s, courses: [...s.courses, ...preview.newCourses], study: [...s.study, ...preview.items] }))
+    toast(`${preview.items.length} rows added${preview.newCourses.length ? ` · ${preview.newCourses.length} new subject folders` : ''}`)
+    setText('')
+    onClose()
+  }
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Paste from Sheets"
+      footer={
+        <button className="btn dark" disabled={!preview?.items.length} onClick={add}>
+          Add {preview?.items.length || ''} rows
+        </button>
+      }
+    >
+      <p className="small">
+        Select the rows in Google Sheets or Excel, copy, and paste here. Columns in this order (leave empty what you don’t use):
+      </p>
+      <div className="paste-cols">
+        {PASTE_COLUMNS.map((c) => (
+          <span key={c}>{c}</span>
+        ))}
+      </div>
+      <p className="muted small">Status can be in Portuguese: “não iniciado”, “em progresso”, “revisão”, “questões”, “concluído”.</p>
+      <textarea
+        className="input mono"
+        rows={8}
+        placeholder={'Biologia\tCiências da Natureza\tMódulo 3\tGenética\tLivro 2 cap. 4\tEm progresso\t20/12'}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      {preview && (
+        <p className="small">
+          {preview.items.length} rows found
+          {preview.newCourses.length > 0 && ` · new subjects: ${preview.newCourses.map((c) => c.name).join(', ')}`}
+        </p>
+      )}
+    </Sheet>
+  )
+}
