@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../lib/store'
-import type { StudyItem, StudyStatus } from '../lib/types'
-import { download, shortDate, todayYmd, uid } from '../lib/utils'
+import type { StudyItem, StudySheet, StudyStatus } from '../lib/types'
+import { download, pickFile, shortDate, todayYmd, uid } from '../lib/utils'
 import { PASTE_COLUMNS, parsePastedRows, statusMeta, STATUSES, studyCsv } from '../lib/study'
 import { Icon } from '../components/Icon'
 import { Field, Menu, Sheet, toast } from '../components/ui'
@@ -43,14 +43,58 @@ export default function Study() {
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'created', dir: 1 })
   const [edit, setEdit] = useState<StudyItem | null>(null)
   const [pasteOpen, setPasteOpen] = useState(false)
+  const [nameDialog, setNameDialog] = useState<{ mode: 'new' | 'rename'; value: string } | null>(null)
   const focusId = useRef<string | null>(null)
+
+  // ---- sheets (separate cronogramas) ----
+  const sheets: StudySheet[] = state.studySheets?.length ? state.studySheets : [{ id: 'main', name: 'My plan', createdAt: 0 }]
+  const [sheetId, setSheetId] = useState(() => localStorage.getItem('study-sheet') ?? '')
+  const sheet = sheets.find((x) => x.id === sheetId) ?? sheets[0]
+  const sheetOf = (i: StudyItem) => i.sheetId ?? sheets[0].id
+  const openSheet = (id: string) => {
+    setSheetId(id)
+    localStorage.setItem('study-sheet', id)
+    setSubject('')
+    setStatusFilter('all')
+    setQ('')
+  }
+  const newSheet = (name: string, items: StudyItem[] = []) => {
+    const x: StudySheet = { id: uid(), name: name.trim() || 'New sheet', createdAt: Date.now() }
+    update((s) => ({
+      ...s,
+      studySheets: [...(s.studySheets?.length ? s.studySheets : sheets), x],
+      study: [...s.study, ...items.map((i) => ({ ...i, sheetId: x.id }))],
+    }))
+    openSheet(x.id)
+    return x
+  }
+  const renameSheet = (name: string) =>
+    update((s) => ({ ...s, studySheets: sheets.map((x) => (x.id === sheet.id ? { ...x, name: name.trim() || x.name } : x)) }))
+  const deleteSheet = () => {
+    const n = state.study.filter((i) => sheetOf(i) === sheet.id).length
+    if (!confirm(`Delete the sheet “${sheet.name}”${n ? ` and its ${n} rows` : ''}?`)) return
+    const rest = sheets.filter((x) => x.id !== sheet.id)
+    const left = rest.length ? rest : [{ id: uid(), name: 'My plan', createdAt: Date.now() }]
+    update((s) => ({ ...s, studySheets: left, study: s.study.filter((i) => sheetOf(i) !== sheet.id) }))
+    openSheet(left[0].id)
+  }
+  const importCsv = async () => {
+    const [f] = await pickFile('.csv,.tsv,.txt,text/csv')
+    if (!f) return
+    const { items, newCourses } = parsePastedRows(await f.text(), state.courses)
+    if (!items.length) return toast('No rows found in that file')
+    if (newCourses.length) update((s) => ({ ...s, courses: [...s.courses, ...newCourses] }))
+    const x = newSheet(f.name.replace(/\.[^.]+$/, ''), items)
+    toast(`New sheet “${x.name}” · ${items.length} rows`)
+  }
 
   useEffect(() => {
     sessionStorage.setItem('study-subject', subject)
   }, [subject])
 
   const courseName = (id?: string) => state.courses.find((c) => c.id === id)?.name ?? ''
-  const scoped = state.study.filter((i) => !subject || i.courseId === subject)
+  const inSheet = state.study.filter((i) => sheetOf(i) === sheet.id)
+  const scoped = inSheet.filter((i) => !subject || i.courseId === subject)
 
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase()
@@ -75,7 +119,7 @@ export default function Study() {
       return (x < y ? -1 : x > y ? 1 : a.createdAt - b.createdAt) * sort.dir
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.study, state.courses, statusFilter, subject, q, sort])
+  }, [state.study, state.courses, statusFilter, subject, q, sort, sheet.id])
 
   // autocomplete lists, like a spreadsheet remembering what you typed
   const uniq = (vals: (string | undefined)[]) => [...new Set(vals.filter((v): v is string => !!v?.trim()))].sort()
@@ -90,6 +134,7 @@ export default function Study() {
     const last = rows[rows.length - 1]
     const item: StudyItem = {
       id: uid(),
+      sheetId: sheet.id,
       courseId: subject || last?.courseId,
       discipline: last?.discipline,
       module: last?.module,
@@ -126,15 +171,38 @@ export default function Study() {
         <h1 className="serif big">Study plan</h1>
         <Menu
           items={[
+            { label: '＋ New sheet', onClick: () => setNameDialog({ mode: 'new', value: '' }) },
+            { label: 'Import a .csv file as a new sheet', onClick: importCsv },
             { label: 'Paste rows from Sheets / Excel', onClick: () => setPasteOpen(true) },
             {
-              label: 'Export as spreadsheet (.csv)',
-              onClick: () => download(new Blob([studyCsv(rows, state.courses)], { type: 'text/csv' }), 'borafly-study-plan.csv'),
+              label: `Export “${sheet.name}” (.csv)`,
+              onClick: () => download(new Blob([studyCsv(rows, state.courses)], { type: 'text/csv' }), `${sheet.name}.csv`),
             },
+            { label: `Rename “${sheet.name}”`, onClick: () => setNameDialog({ mode: 'rename', value: sheet.name }) },
             { label: 'Sort by date added', onClick: () => setSort({ key: 'created', dir: 1 }) },
+            { label: `Delete “${sheet.name}”`, onClick: deleteSheet, danger: true },
           ]}
         />
       </header>
+
+      <div className="sheet-tabs" role="tablist">
+        {sheets.map((x) => (
+          <button
+            key={x.id}
+            role="tab"
+            className={x.id === sheet.id ? 'on' : ''}
+            onClick={() => openSheet(x.id)}
+            onDoubleClick={() => x.id === sheet.id && setNameDialog({ mode: 'rename', value: x.name })}
+            title={x.id === sheet.id ? 'Double-click to rename' : x.name}
+          >
+            {x.name}
+            <b>{state.study.filter((i) => sheetOf(i) === x.id).length}</b>
+          </button>
+        ))}
+        <button className="add-tab" onClick={() => setNameDialog({ mode: 'new', value: '' })} aria-label="New sheet">
+          <Icon name="plus" size={16} stroke={2.4} /> New sheet
+        </button>
+      </div>
 
       <section className="study-summary">
         <div className="sum-top">
@@ -255,7 +323,7 @@ export default function Study() {
         </button>
       </div>
 
-      {state.study.length === 0 && (
+      {inSheet.length === 0 && (
         <div className="empty">
           <div className="empty-emoji">📚</div>
           <p>
@@ -279,7 +347,36 @@ export default function Study() {
       <datalist id="dl-mat">{materials.map((v) => <option key={v} value={v} />)}</datalist>
 
       <RowSheet item={edit} onClose={() => setEdit(null)} onDelete={(id) => (remove(id), setEdit(null))} />
-      <PasteSheet open={pasteOpen} onClose={() => setPasteOpen(false)} />
+      <PasteSheet open={pasteOpen} onClose={() => setPasteOpen(false)} sheet={sheet} onNewSheet={newSheet} />
+      <Sheet
+        open={!!nameDialog}
+        onClose={() => setNameDialog(null)}
+        title={nameDialog?.mode === 'rename' ? 'Rename sheet' : 'New sheet'}
+        footer={
+          <button
+            className="btn dark"
+            disabled={!nameDialog?.value.trim()}
+            onClick={() => {
+              if (!nameDialog) return
+              if (nameDialog.mode === 'rename') renameSheet(nameDialog.value)
+              else newSheet(nameDialog.value)
+              setNameDialog(null)
+            }}
+          >
+            {nameDialog?.mode === 'rename' ? 'Save' : 'Create'}
+          </button>
+        }
+      >
+        <Field label="Name">
+          <input
+            className="input"
+            autoFocus
+            placeholder="e.g. ENEM 2027, Inglês, Cronograma janeiro"
+            value={nameDialog?.value ?? ''}
+            onChange={(e) => setNameDialog((d) => (d ? { ...d, value: e.target.value } : d))}
+          />
+        </Field>
+      </Sheet>
     </div>
   )
 }
@@ -361,15 +458,34 @@ function RowSheet({ item, onClose, onDelete }: { item: StudyItem | null; onClose
   )
 }
 
-function PasteSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+function PasteSheet({
+  open,
+  onClose,
+  sheet,
+  onNewSheet,
+}: {
+  open: boolean
+  onClose: () => void
+  sheet: StudySheet
+  onNewSheet: (name: string, items: StudyItem[]) => StudySheet
+}) {
   const { state, update } = useStore()
   const [text, setText] = useState('')
+  const [target, setTarget] = useState<'current' | 'new'>('new')
+  const [newName, setNewName] = useState('')
   const preview = text.trim() ? parsePastedRows(text, state.courses) : null
   const add = () => {
     if (!preview?.items.length) return
-    update((s) => ({ ...s, courses: [...s.courses, ...preview.newCourses], study: [...s.study, ...preview.items] }))
-    toast(`${preview.items.length} rows added${preview.newCourses.length ? ` · ${preview.newCourses.length} new subject folders` : ''}`)
+    if (preview.newCourses.length) update((s) => ({ ...s, courses: [...s.courses, ...preview.newCourses] }))
+    if (target === 'new') {
+      const x = onNewSheet(newName || 'Imported sheet', preview.items)
+      toast(`New sheet “${x.name}” · ${preview.items.length} rows`)
+    } else {
+      update((s) => ({ ...s, study: [...s.study, ...preview.items.map((i) => ({ ...i, sheetId: sheet.id }))] }))
+      toast(`${preview.items.length} rows added to “${sheet.name}”`)
+    }
     setText('')
+    setNewName('')
     onClose()
   }
   return (
@@ -392,6 +508,19 @@ function PasteSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
         ))}
       </div>
       <p className="muted small">Status can be in Portuguese: “não iniciado”, “em progresso”, “revisão”, “questões”, “concluído”.</p>
+      <div className="status-chips pick">
+        <button className={target === 'new' ? 'on' : ''} style={{ ['--c' as string]: '#FBD3E3' }} onClick={() => setTarget('new')}>
+          <i /> Create a new sheet
+        </button>
+        <button className={target === 'current' ? 'on' : ''} style={{ ['--c' as string]: '#FBD3E3' }} onClick={() => setTarget('current')}>
+          <i /> Add to “{sheet.name}”
+        </button>
+      </div>
+      {target === 'new' && (
+        <Field label="Name of the new sheet">
+          <input className="input" placeholder="e.g. ENEM 2027" value={newName} onChange={(e) => setNewName(e.target.value)} />
+        </Field>
+      )}
       <textarea
         className="input mono"
         rows={8}

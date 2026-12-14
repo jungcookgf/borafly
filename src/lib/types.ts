@@ -88,9 +88,17 @@ export interface ScheduleBlock {
 
 export type StudyStatus = 'not_started' | 'in_progress' | 'review' | 'questions' | 'done'
 
+/** A separate study plan ("sheet" / cronograma) with its own rows. */
+export interface StudySheet {
+  id: ID
+  name: string
+  createdAt: number
+}
+
 /** One row of the study plan (the "spreadsheet"). */
 export interface StudyItem {
   id: ID
+  sheetId?: ID // which sheet it belongs to (filled in by the store for old rows)
   courseId?: ID // subject (matéria) = a course folder
   discipline?: string
   module?: string
@@ -157,6 +165,7 @@ export interface State {
   events: CalEvent[]
   schedule: ScheduleBlock[]
   study: StudyItem[]
+  studySheets: StudySheet[]
   idCard: IdCard
   settings: Settings
 }

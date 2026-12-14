@@ -434,3 +434,10 @@ select.cell { -webkit-appearance: none; appearance: none; cursor: pointer; }
 .card-edit-page { max-width: 760px; }
 .card-preview { padding: 0 0 14px; }
 .card-preview .id-card { max-width: 640px; margin: 0 auto; }
+
+/* study sheets (separate cronogramas) */
+.sheet-tabs { display: flex; gap: 6px; overflow-x: auto; margin: -6px 0 16px; padding-bottom: 4px; scrollbar-width: none; }
+.sheet-tabs button { flex-shrink: 0; display: inline-flex; align-items: center; gap: 8px; border: 2px solid var(--ink); border-radius: 12px 12px 4px 4px; padding: 6px 14px; font-weight: 500; font-size: 15px; background: #fff; white-space: nowrap; }
+.sheet-tabs button b { font-weight: 600; font-size: 12px; opacity: .5; }
+.sheet-tabs button.on { background: var(--pink); box-shadow: 0 3px 0 var(--ink); }
+.sheet-tabs .add-tab { border-style: dashed; color: #55555c; background: transparent; }

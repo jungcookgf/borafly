@@ -48,6 +48,7 @@ export function demoState(): State {
   const row = (courseId: string, discipline: string, module: string, topic: string, material: string, status: StudyItem['status'], d?: number, q?: number, c?: number): StudyItem => ({
     id: topic, courseId, discipline, module, topic, material, status, due: d === undefined ? undefined : ymd(addDays(t, d)), questions: q, correct: c, createdAt: Date.now() + (d ?? 0),
   })
+  s.studySheets = [{ id: 'main', name: 'My plan', createdAt: 0 }, { id: 'eng', name: 'Inglês', createdAt: 1 }]
   s.study = [
     row('bio', 'Ciências da Natureza', 'Módulo 1', 'Citologia', 'Livro 1 — cap. 2', 'done', -6, 30, 26),
     row('bio', 'Ciências da Natureza', 'Módulo 1', 'Genética', 'Livro 1 — cap. 5', 'questions', -1, 20, 14),

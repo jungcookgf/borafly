@@ -24,6 +24,7 @@ export function defaultState(): State {
     events: [],
     schedule: [],
     study: [],
+    studySheets: [{ id: 'main', name: 'My plan', createdAt: 0 }],
     idCard: {
       fields: [
         { label: 'NAME', value: '' },
@@ -129,9 +130,15 @@ function migrateCard(raw: Partial<IdCard> | undefined, base: IdCard): IdCard {
 function migrate(raw: Partial<State> | undefined): State {
   const base = defaultState()
   if (!raw) return base
+  // study sheets: there is always at least one, and every row belongs to one
+  const sheets = raw.studySheets?.length ? raw.studySheets : base.studySheets
+  const ids = new Set(sheets.map((x) => x.id))
+  const study = (raw.study ?? []).map((i) => (i.sheetId && ids.has(i.sheetId) ? i : { ...i, sheetId: sheets[0].id }))
   return {
     ...base,
     ...raw,
+    study,
+    studySheets: sheets,
     idCard: migrateCard(raw.idCard, base.idCard),
     settings: { ...base.settings, ...raw.settings },
   }
