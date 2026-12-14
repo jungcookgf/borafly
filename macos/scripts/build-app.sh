@@ -54,5 +54,10 @@ pkill -x BoraflyBar 2>/dev/null || true
 mkdir -p "$HOME/Applications"
 rm -rf "$HOME/Applications/Borafly.app"
 ditto "$APP" "$HOME/Applications/Borafly.app"
+
+# a zip for GitHub Releases
+mkdir -p build && xattr -w 'com.apple.fileprovider.ignore#P' 1 build 2>/dev/null || true
+rm -f build/Borafly-Mac.zip
+ditto -c -k --keepParent "$APP" build/Borafly-Mac.zip
 rm -rf "$STAGE"
-echo "Installed ~/Applications/Borafly.app"
+echo "Installed ~/Applications/Borafly.app (and macos/build/Borafly-Mac.zip)"
