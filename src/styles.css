@@ -435,9 +435,13 @@ select.cell { -webkit-appearance: none; appearance: none; cursor: pointer; }
 .card-preview { padding: 0 0 14px; }
 .card-preview .id-card { max-width: 640px; margin: 0 auto; }
 
-/* study sheets (separate cronogramas) */
-.sheet-tabs { display: flex; gap: 6px; overflow-x: auto; margin: -6px 0 16px; padding-bottom: 4px; scrollbar-width: none; }
-.sheet-tabs button { flex-shrink: 0; display: inline-flex; align-items: center; gap: 8px; border: 2px solid var(--ink); border-radius: 12px 12px 4px 4px; padding: 6px 14px; font-weight: 500; font-size: 15px; background: #fff; white-space: nowrap; }
+/* study sheets (separate cronogramas): the open tab is joined to the box below, like a folder tab */
+.sheet-tabs { display: flex; align-items: flex-end; gap: 4px; overflow-x: auto; overflow-y: hidden; margin: -6px 0 -2px; padding: 0 14px; position: relative; z-index: 2; scrollbar-width: none; }
+.sheet-tabs::-webkit-scrollbar { display: none; }
+.sheet-tabs button { flex-shrink: 0; display: inline-flex; align-items: center; gap: 8px; border: 2px solid var(--ink); border-bottom: 0; border-radius: 12px 12px 0 0; padding: 6px 14px 6px; margin-bottom: 2px; font-weight: 500; font-size: 15px; background: #f3efe6; color: #55555c; white-space: nowrap; cursor: pointer; }
 .sheet-tabs button b { font-weight: 600; font-size: 12px; opacity: .5; }
-.sheet-tabs button.on { background: var(--pink); box-shadow: 0 3px 0 var(--ink); }
-.sheet-tabs .add-tab { border-style: dashed; color: #55555c; background: transparent; }
+.sheet-tabs button:hover { background: #fbf8f2; color: var(--ink); }
+.sheet-tabs button.on { background: #fff; color: var(--ink); padding-bottom: 8px; margin-bottom: 0; box-shadow: inset 0 4px 0 var(--pink); }
+.sheet-tabs button.drop { outline: 2px dashed var(--hot); outline-offset: -5px; }
+.sheet-tabs .add-tab { border-style: dashed; background: transparent; color: #77777e; }
+.study-summary { position: relative; z-index: 1; }

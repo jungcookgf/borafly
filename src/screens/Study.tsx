@@ -68,6 +68,39 @@ export default function Study() {
     openSheet(x.id)
     return x
   }
+  // drag a tab onto another to change the order
+  const dragId = useRef<string | null>(null)
+  const [dragOver, setDragOver] = useState<string | null>(null)
+  const moveSheet = (from: string, to: string) => {
+    const list = [...sheets]
+    const a = list.findIndex((x) => x.id === from)
+    const b = list.findIndex((x) => x.id === to)
+    if (a < 0 || b < 0) return
+    const [moved] = list.splice(a, 1)
+    list.splice(b, 0, moved)
+    update((s) => ({ ...s, studySheets: list }))
+  }
+
+  // the mouse wheel / trackpad scrolls the tabs sideways when the pointer is over them
+  const tabsRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = tabsRef.current
+    if (!el) return
+    const onWheel = (e: WheelEvent) => {
+      if (el.scrollWidth <= el.clientWidth) return
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        el.scrollLeft += e.deltaY
+        e.preventDefault()
+      }
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [])
+  // keep the open tab in view
+  useEffect(() => {
+    tabsRef.current?.querySelector<HTMLElement>('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [sheet.id])
+
   const renameSheet = (name: string) =>
     update((s) => ({ ...s, studySheets: sheets.map((x) => (x.id === sheet.id ? { ...x, name: name.trim() || x.name } : x)) }))
   const deleteSheet = () => {
@@ -185,15 +218,36 @@ export default function Study() {
         />
       </header>
 
-      <div className="sheet-tabs" role="tablist">
+      <div className="sheet-tabs" role="tablist" ref={tabsRef}>
         {sheets.map((x) => (
           <button
             key={x.id}
             role="tab"
-            className={x.id === sheet.id ? 'on' : ''}
+            className={`${x.id === sheet.id ? 'on' : ''} ${dragOver === x.id ? 'drop' : ''}`}
+            draggable
+            onDragStart={(e) => {
+              dragId.current = x.id
+              e.dataTransfer.effectAllowed = 'move'
+            }}
+            onDragOver={(e) => {
+              if (!dragId.current || dragId.current === x.id) return
+              e.preventDefault()
+              setDragOver(x.id)
+            }}
+            onDragLeave={() => setDragOver((d) => (d === x.id ? null : d))}
+            onDrop={(e) => {
+              e.preventDefault()
+              if (dragId.current) moveSheet(dragId.current, x.id)
+              dragId.current = null
+              setDragOver(null)
+            }}
+            onDragEnd={() => {
+              dragId.current = null
+              setDragOver(null)
+            }}
             onClick={() => openSheet(x.id)}
             onDoubleClick={() => x.id === sheet.id && setNameDialog({ mode: 'rename', value: x.name })}
-            title={x.id === sheet.id ? 'Double-click to rename' : x.name}
+            title={x.id === sheet.id ? 'Double-click to rename · drag to move' : `${x.name} · drag to move`}
           >
             {x.name}
             <b>{state.study.filter((i) => sheetOf(i) === x.id).length}</b>
