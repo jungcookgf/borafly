@@ -140,9 +140,17 @@ export default function Onboarding() {
           {sync.meta.enabled ? (
             <p className="small center">✓ Signed in as {sync.meta.email ?? 'Google'} — your data is backed up.</p>
           ) : (
-            <button className="btn outline wide google-btn" onClick={continueWithGoogle} disabled={googleBusy}>
-              <Icon name="google" size={20} /> {googleBusy ? 'Connecting…' : 'Continue with Google'}
-            </button>
+            <>
+              <button className="btn outline wide google-btn" onClick={continueWithGoogle} disabled={googleBusy}>
+                <Icon name="google" size={20} /> {googleBusy ? 'Connecting…' : 'Continue with Google'}
+              </button>
+              {googleBusy && (
+                // if the Google window was closed, it never tells us: let people start over
+                <button className="btn ghost small" onClick={() => setGoogleBusy(false)}>
+                  Cancel
+                </button>
+              )}
+            </>
           )}
           <p className="muted tiny center">With Google, your Borafly is saved to your own Drive and comes back on any device.</p>
         </div>
