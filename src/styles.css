@@ -445,3 +445,12 @@ select.cell { -webkit-appearance: none; appearance: none; cursor: pointer; }
 .sheet-tabs button.drop { outline: 2px dashed var(--hot); outline-offset: -5px; }
 .sheet-tabs .add-tab { border-style: dashed; background: transparent; color: #77777e; }
 .study-summary { position: relative; z-index: 1; }
+
+/* ---------- google sync (restored) ---------- */
+.sync-chip { position: fixed; z-index: 40; top: calc(var(--safe-t) + 12px); left: 0; right: 0; margin: 0 auto; width: max-content; display: inline-flex; align-items: center; gap: 7px; background: var(--pink); color: var(--ink); border: 2px solid var(--ink); border-radius: 999px; padding: 7px 16px; font-size: 14px; font-weight: 500; box-shadow: 0 6px 18px rgba(0, 0, 0, .18); animation: fade .2s; cursor: pointer; }
+.sync-chip:hover { background: var(--pink-2); }
+.sync-chip.err { background: var(--danger); border-color: var(--danger); color: #fff; }
+.spin-ic { animation: spin 1s linear infinite; }
+.or-line { display: flex; align-items: center; gap: 10px; width: 100%; color: var(--muted); font-size: 13px; }
+.or-line::before, .or-line::after { content: ''; flex: 1; border-top: 1.5px solid #e3ded2; }
+.google-btn { background: #fff; }
