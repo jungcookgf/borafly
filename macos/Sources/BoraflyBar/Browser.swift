@@ -17,7 +17,7 @@ final class Browser: NSObject, WKUIDelegate, WKNavigationDelegate, WKDownloadDel
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default() // keeps your data between launches
         config.preferences.javaScriptCanOpenWindowsAutomatically = true
-        webView = WKWebView(frame: NSRect(x: 0, y: 0, width: 430, height: 760), configuration: config)
+        webView = WKWebView(frame: NSRect(x: 0, y: 0, width: 1040, height: 760), configuration: config)
         super.init()
         webView.customUserAgent = Self.safariUA
         webView.uiDelegate = self
