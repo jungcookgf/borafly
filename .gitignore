@@ -2,3 +2,5 @@ node_modules
 node_modules.nosync
 dist
 .DS_Store
+windows/bin/
+windows/obj/

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Borafly for Windows: a tray app (next to the clock) that opens the live Borafly website in a panel. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>Borafly</AssemblyName>
+    <RootNamespace>Borafly</RootNamespace>
+    <Version>1.0.0</Version>
+    <Product>Borafly</Product>
+    <Company>jungcookgf</Company>
+    <ApplicationIcon>Borafly.ico</ApplicationIcon>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <StartupObject>Borafly.Program</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2792.45" />
+    <EmbeddedResource Include="Borafly.ico" LogicalName="Borafly.ico" />
+  </ItemGroup>
+</Project>
