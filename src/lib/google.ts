@@ -2,7 +2,7 @@
 // Google Identity Services gives a short-lived access token, then we call the Calendar REST API.
 import type { CalEvent } from './types'
 import { addDays, pad, parseYmd, uid, ymd } from './utils'
-import { GOOGLE_CLIENT_ID } from './config'
+import { OWNER_CLIENT_ID, OWNER_HOST } from './config'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare global {
@@ -74,12 +74,41 @@ export function forgetGoogle() {
   if (t && window.google?.accounts?.oauth2) window.google.accounts.oauth2.revoke(t, () => {})
 }
 
+// Each person uses their own Google Client ID, remembered on this device (and in their synced settings).
+const CLIENT_KEY = 'borafly-client-id'
+export const isClientId = (v?: string | null): v is string => !!v && /^[\w-]+\.apps\.googleusercontent\.com$/.test(v.trim())
+export const deviceClientId = () => localStorage.getItem(CLIENT_KEY) || ''
+export const rememberClientId = (id: string) => localStorage.setItem(CLIENT_KEY, id.trim())
+
+/** Runs once when the app opens. */
+export function initClientId() {
+  // a personal link like …/borafly/?client=XXXX.apps.googleusercontent.com sets it up on a new device
+  const params = new URLSearchParams(location.search)
+  const fromLink = params.get('client')
+  if (fromLink !== null) {
+    if (isClientId(fromLink)) rememberClientId(fromLink)
+    params.delete('client')
+    const q = params.toString()
+    history.replaceState(null, '', location.pathname + (q ? `?${q}` : '') + location.hash)
+    return
+  }
+  if (deviceClientId()) return
+  // devices that were already signed in with the owner's Client ID (before it stopped being the default) keep it
+  let signedIn = !!localStorage.getItem(TOKEN_KEY)
+  try {
+    signedIn ||= !!JSON.parse(localStorage.getItem('borafly-sync') || '{}').enabled
+  } catch {
+    /* ignore */
+  }
+  if ((signedIn && location.hostname === OWNER_HOST) || import.meta.env.DEV) rememberClientId(OWNER_CLIENT_ID)
+}
+
 /** Must be called from a click (Safari blocks the Google popup otherwise). */
 export async function getToken(clientIdSetting?: string): Promise<string> {
   const cached = validToken()
   if (cached) return cached
-  const clientId = clientIdSetting || GOOGLE_CLIENT_ID
-  if (!clientId) throw new Error('Google sign-in is not set up yet (Settings → Google Client ID)')
+  const clientId = clientIdSetting || deviceClientId()
+  if (!clientId) throw new Error('Google sign-in is not set up yet (Settings → Google sign-in setup)')
   await loadGoogleScript()
   return new Promise((resolve, reject) => {
     const client = window.google.accounts.oauth2.initTokenClient({

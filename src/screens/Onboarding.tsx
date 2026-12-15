@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { loadGoogleScript } from '../lib/google'
+import { deviceClientId, loadGoogleScript } from '../lib/google'
+import { GoogleSetupSheet } from '../components/GoogleSetup'
 import { useStore } from '../lib/store'
 import type { Purpose } from '../lib/types'
 import { IdCard } from '../components/IdCard'
@@ -47,10 +48,13 @@ export default function Onboarding() {
     loadGoogleScript().catch(() => {})
   }, [])
   const [googleBusy, setGoogleBusy] = useState(false)
-  const continueWithGoogle = async () => {
+  const [setupOpen, setSetupOpen] = useState(false)
+  const continueWithGoogle = async (clientId?: string) => {
+    // first time on this device: make (or paste) your own Google Client ID
+    if (!clientId && !s.googleClientId && !deviceClientId()) return setSetupOpen(true)
     setGoogleBusy(true)
     try {
-      const r = await sync.signIn()
+      const r = await sync.signIn(clientId)
       if (r === 'restored') toast('Welcome back! Your Borafly is restored ✨')
       else {
         toast('Signed in — your Borafly will be saved to Google')
@@ -141,7 +145,7 @@ export default function Onboarding() {
             <p className="small center">✓ Signed in as {sync.meta.email ?? 'Google'} — your data is backed up.</p>
           ) : (
             <>
-              <button className="btn outline wide google-btn" onClick={continueWithGoogle} disabled={googleBusy}>
+              <button className="btn outline wide google-btn" onClick={() => continueWithGoogle()} disabled={googleBusy}>
                 <Icon name="google" size={20} /> {googleBusy ? 'Connecting…' : 'Continue with Google'}
               </button>
               {googleBusy && (
@@ -153,6 +157,16 @@ export default function Onboarding() {
             </>
           )}
           <p className="muted tiny center">With Google, your Borafly is saved to your own Drive and comes back on any device.</p>
+          <GoogleSetupSheet
+            open={setupOpen}
+            onClose={() => setSetupOpen(false)}
+            initial=""
+            onConnect={(id) => {
+              setSetupOpen(false)
+              update((x) => ({ ...x, settings: { ...x.settings, googleClientId: id } }))
+              continueWithGoogle(id)
+            }}
+          />
         </div>
       )}
 

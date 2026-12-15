@@ -3,12 +3,12 @@ import { useNavigate } from 'react-router-dom'
 import { toPng } from 'html-to-image'
 import { defaultState, delBlob, useStore } from '../lib/store'
 import { buildIcs } from '../lib/ics'
-import { forgetGoogle, getToken, googleEmail, loadGoogleScript } from '../lib/google'
+import { deviceClientId, forgetGoogle, getToken, googleEmail, loadGoogleScript } from '../lib/google'
+import { GoogleSetupSheet } from '../components/GoogleSetup'
 import { pullFromGoogle, pushAllToGoogle } from '../lib/calendarSync'
 import { notificationsSupported, requestNotifications } from '../lib/notify'
 import { makeBackup, readBackup } from '../lib/backup'
 import { download, pickFile } from '../lib/utils'
-import { GOOGLE_CLIENT_ID } from '../lib/config'
 import { IdCard, MiniIdCard } from '../components/IdCard'
 import { purposeLabel } from './Onboarding'
 import { useSync } from '../lib/sync'
@@ -22,7 +22,7 @@ export default function Settings() {
   const sync = useSync()
   const [googleFor, setGoogleFor] = useState<'calendar' | 'account'>('calendar')
   const signIn = async () => {
-    if (!s.googleClientId && !hasBuiltInClientId) {
+    if (!s.googleClientId && !deviceClientId()) {
       setGoogleFor('account')
       setGoogleOpen(true)
       return
@@ -67,7 +67,7 @@ export default function Settings() {
       toast('Google Calendar disconnected')
       return
     }
-    if (!s.googleClientId && !hasBuiltInClientId) {
+    if (!s.googleClientId && !deviceClientId()) {
       loadGoogleScript().catch(() => {})
       setGoogleFor('calendar')
       setGoogleOpen(true)
@@ -222,7 +222,7 @@ export default function Settings() {
             }
           }} />
         )}
-        <SettingsRow icon={<Icon name="settings" />} label="Google Client ID" right={<span className="muted">{s.googleClientId ? 'Set' : 'Not set'}</span>} onClick={() => setGoogleOpen(true)} />
+        <SettingsRow icon={<Icon name="settings" />} label="Google sign-in setup" right={<span className="muted">{s.googleClientId || deviceClientId() ? 'Set' : 'Not set'}</span>} onClick={() => setGoogleOpen(true)} />
       </SettingsGroup>
 
       <SettingsGroup title="ID Card">
@@ -299,10 +299,10 @@ export default function Settings() {
 
       <NameSheet open={nameOpen} onClose={() => setNameOpen(false)} />
       <PaletteSheet open={paletteOpen} onClose={() => setPaletteOpen(false)} />
-      <GoogleSheet
+      <GoogleSetupSheet
         open={googleOpen}
         onClose={() => setGoogleOpen(false)}
-        initial={s.googleClientId}
+        initial={s.googleClientId || deviceClientId()}
         onConnect={async (id) => {
           setGoogleOpen(false)
           setS({ googleClientId: id })
@@ -320,8 +320,6 @@ export default function Settings() {
     </div>
   )
 }
-
-const hasBuiltInClientId = !!GOOGLE_CLIENT_ID
 
 function syncLabel(status: string, last?: number, dirty?: boolean) {
   if (status === 'syncing') return 'Syncing…'
@@ -384,55 +382,6 @@ function PaletteSheet({ open, onClose }: { open: boolean; onClose: () => void })
           Add
         </button>
       </div>
-    </Sheet>
-  )
-}
-
-function GoogleSheet({
-  open,
-  onClose,
-  initial,
-  onConnect,
-}: {
-  open: boolean
-  onClose: () => void
-  initial: string
-  onConnect: (id: string) => void
-}) {
-  const [id, setId] = useState(initial)
-  const origin = window.location.origin
-  return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      title="Google Calendar"
-      footer={
-        <button className="btn dark" disabled={!id.trim().endsWith('.apps.googleusercontent.com')} onClick={() => onConnect(id.trim())}>
-          <Icon name="google" size={18} /> Connect
-        </button>
-      }
-    >
-      <p className="small">
-        Google needs a free “OAuth Client ID” so Borafly can use your Google sign-in, Drive backup and calendar. You only do this once:
-      </p>
-      <ol className="steps small">
-        <li>
-          Create a project in <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noreferrer">Google Cloud</a>, then press <b>Enable</b> on the{' '}
-          <a href="https://console.cloud.google.com/apis/library/calendar-json.googleapis.com" target="_blank" rel="noreferrer">Calendar API</a> and the{' '}
-          <a href="https://console.cloud.google.com/apis/library/drive.googleapis.com" target="_blank" rel="noreferrer">Drive API</a>.
-        </li>
-        <li>
-          In <a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noreferrer">Google Auth Platform</a>, set it up as <b>External</b> and add your own Gmail under <b>Audience → Test users</b>.
-        </li>
-        <li>
-          <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noreferrer">Clients → Create client</a> → <b>Web application</b>. Under
-          <b> Authorized JavaScript origins</b> add <code>{origin}</code>.
-        </li>
-        <li>Copy the Client ID and paste it here.</li>
-      </ol>
-      <Field label="Client ID">
-        <input className="input" placeholder="xxxx.apps.googleusercontent.com" value={id} onChange={(e) => setId(e.target.value)} />
-      </Field>
     </Sheet>
   )
 }
