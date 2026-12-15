@@ -6,6 +6,8 @@ import { parseIcs } from '../lib/ics'
 import { pullFromGoogle, removeEventFromGoogle, saveEventToGoogle } from '../lib/calendarSync'
 import { Icon } from '../components/Icon'
 import { ColorPicker, Field, Sheet, Toggle, toast } from '../components/ui'
+import { StudyDayItem, studyOn, useOpenInStudy } from '../components/StudyItems'
+import { statusMeta } from '../lib/study'
 
 export function eventsOn(events: CalEvent[], day: string) {
   return events
@@ -30,6 +32,11 @@ export default function Calendar() {
   const days = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i))
   const dayNames = sundayFirst ? ['Sun', ...DAYS_MON.slice(0, 6)] : DAYS_MON
   const today = todayYmd()
+  const showStudy = !state.settings.hideStudyInCalendar
+  const toggleStudy = () => {
+    update((s) => ({ ...s, settings: { ...s.settings, hideStudyInCalendar: showStudy } }))
+    toast(showStudy ? 'Study plan hidden from the calendar' : 'Study plan rows with a date are on the calendar')
+  }
 
   const shift = (n: number) => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + n, 1))
 
@@ -99,6 +106,9 @@ export default function Calendar() {
           const key = ymd(d)
           const inMonth = d.getMonth() === month.getMonth()
           const evs = eventsOn(state.events, key)
+          const study = showStudy ? studyOn(state.study, key) : []
+          const room = Math.max(0, 3 - evs.length)
+          const hidden = evs.length + study.length - Math.min(3, evs.length) - Math.min(room, study.length)
           return (
             <button key={key} className={`cal-cell ${inMonth ? '' : 'out'}`} onClick={() => setDaySheet(key)}>
               <span className={`cal-num ${key === today ? 'today' : ''}`}>{d.getDate()}</span>
@@ -108,7 +118,12 @@ export default function Calendar() {
                     {e.title}
                   </span>
                 ))}
-                {evs.length > 3 && <span className="chip more">+{evs.length - 3}</span>}
+                {study.slice(0, room).map((i) => (
+                  <span key={i.id} className={`chip study ${i.status === 'done' ? 'struck' : ''}`} style={{ ['--c' as string]: statusMeta(i.status).color }}>
+                    {i.topic}
+                  </span>
+                ))}
+                {hidden > 0 && <span className="chip more">+{hidden}</span>}
               </span>
             </button>
           )
@@ -121,6 +136,15 @@ export default function Calendar() {
         </button>
         <button className={`sq-btn ${syncing ? 'spin' : ''}`} onClick={sync} title="Sync with Google Calendar" aria-label="Sync">
           <Icon name="sync" size={28} stroke={2} />
+        </button>
+        <button
+          className={`sq-btn ${showStudy ? '' : 'off'}`}
+          onClick={toggleStudy}
+          title={showStudy ? 'Hide the study plan' : 'Show the study plan rows that have a date'}
+          aria-label="Show study plan"
+          aria-pressed={showStudy}
+        >
+          <Icon name="book" size={28} stroke={2} />
         </button>
         <span className="grow" />
         <button className="btn cal-add" onClick={() => setEventSheet({ open: true, date: today })}>
@@ -156,8 +180,10 @@ function DaySheet({
   onAdd: (d: string) => void
 }) {
   const { state } = useStore()
+  const openInStudy = useOpenInStudy()
   if (!day) return null
   const d = parseYmd(day)
+  const study = state.settings.hideStudyInCalendar ? [] : studyOn(state.study, day)
   const evs = eventsOn(state.events, day)
   const classes = state.schedule.filter((b) => b.day === monIndex(d)).sort((a, b) => a.start.localeCompare(b.start))
   const todos = state.todos.filter((t) => t.due === day)
@@ -173,7 +199,7 @@ function DaySheet({
         </button>
       }
     >
-      {evs.length === 0 && classes.length === 0 && todos.length === 0 && <p className="muted">Nothing planned. Free day ✨</p>}
+      {evs.length === 0 && classes.length === 0 && todos.length === 0 && study.length === 0 && <p className="muted">Nothing planned. Free day ✨</p>}
       {evs.map((e) => (
         <button key={e.id} className="day-item" onClick={() => (onClose(), onPick(e))}>
           <span className="dot" style={{ background: e.color }} />
@@ -186,6 +212,10 @@ function DaySheet({
             </small>
           </span>
         </button>
+      ))}
+      {study.length > 0 && <h4 className="day-sub">Study plan · {study.filter((i) => i.status === 'done').length}/{study.length} done</h4>}
+      {study.map((i) => (
+        <StudyDayItem key={i.id} item={i} onOpen={() => (onClose(), openInStudy(i))} />
       ))}
       {classes.length > 0 && <h4 className="day-sub">Classes</h4>}
       {classes.map((b) => (

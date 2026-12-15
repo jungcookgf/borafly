@@ -38,7 +38,9 @@ export function StatusSelect({ value, onChange }: { value: StudyStatus; onChange
 export default function Study() {
   const { state, update } = useStore()
   const [statusFilter, setStatusFilter] = useState<StudyStatus | 'all'>('all')
-  const [subject, setSubject] = useState<string>(() => sessionStorage.getItem('study-subject') ?? '')
+  // coming from the Calendar / Schedule: show that row (filters off) and highlight it
+  const [focusRow] = useState(() => sessionStorage.getItem('study-focus'))
+  const [subject, setSubject] = useState<string>(() => (focusRow ? '' : sessionStorage.getItem('study-subject') ?? ''))
   const [q, setQ] = useState('')
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'manual', dir: 1 })
   const [edit, setEdit] = useState<StudyItem | null>(null)
@@ -124,6 +126,15 @@ export default function Study() {
   useEffect(() => {
     sessionStorage.setItem('study-subject', subject)
   }, [subject])
+  useEffect(() => {
+    if (!focusRow) return
+    sessionStorage.removeItem('study-focus')
+    const tr = document.querySelector<HTMLElement>(`tr[data-id="${focusRow}"]`)
+    if (!tr) return
+    tr.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    tr.classList.add('flash')
+    setTimeout(() => tr.classList.remove('flash'), 2200)
+  }, [focusRow])
 
   const courseName = (id?: string) => state.courses.find((c) => c.id === id)?.name ?? ''
   const inSheet = state.study.filter((i) => sheetOf(i) === sheet.id)

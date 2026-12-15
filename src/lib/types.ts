@@ -154,6 +154,7 @@ export interface Settings {
   purpose?: Purpose
   examName?: string
   examDate?: string // YYYY-MM-DD
+  hideStudyInCalendar?: boolean // study plan rows with a date show on Calendar + Schedule unless this is on
 }
 
 export interface State {

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../lib/store'
 import type { ScheduleBlock } from '../lib/types'
-import { DAYS_LONG_MON, DAYS_MON, download, fmtTime, monIndex, textOn, toMinutes, uid } from '../lib/utils'
+import { addDays, DAYS_LONG_MON, DAYS_MON, download, fmtTime, monIndex, textOn, toMinutes, uid, ymd } from '../lib/utils'
+import { StudyDayItem, studyOn, useOpenInStudy, useStudyInfo } from '../components/StudyItems'
+import { statusMeta } from '../lib/study'
 import { buildIcs } from '../lib/ics'
 import { Icon } from '../components/Icon'
 import { ColorPicker, Field, Menu, Sheet, toast } from '../components/ui'
@@ -37,6 +39,18 @@ export default function Schedule() {
   const cols = mode === 'week' ? order : [day]
   const courseName = (id?: string) => state.courses.find((c) => c.id === id)?.name
 
+  // study plan rows with a date, on the matching day of the week you are looking at
+  const [week, setWeek] = useState(0) // 0 = this week, 1 = next…
+  const openInStudy = useOpenInStudy()
+  const info = useStudyInfo()
+  const monday = addDays(new Date(), -todayIdx + week * 7)
+  const dateOf = (i: number) => (sundayFirst && i === 6 ? addDays(monday, -1) : addDays(monday, i))
+  const showStudy = !state.settings.hideStudyInCalendar && state.study.some((i) => i.due)
+  const studyCols = cols.map((i) => (showStudy ? studyOn(state.study, ymd(dateOf(i))) : []))
+  const first = dateOf(order[0])
+  const last = dateOf(order[6])
+  const fmt = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+
   const exportIcs = () => {
     const ics = buildIcs(state, { events: false, schedule: true })
     download(new Blob([ics], { type: 'text/calendar' }), 'borafly-schedule.ics')
@@ -60,6 +74,20 @@ export default function Schedule() {
         </div>
       </header>
 
+      {showStudy && (
+        <div className="week-nav">
+          <button className="icon-btn" onClick={() => setWeek(week - 1)} aria-label="Previous week">
+            <Icon name="left" size={20} stroke={2.2} />
+          </button>
+          <button className="week-label" onClick={() => setWeek(0)} title="Back to this week">
+            {week === 0 ? 'This week' : week === 1 ? 'Next week' : week === -1 ? 'Last week' : 'Week'} · {fmt(first)} – {fmt(last)}
+          </button>
+          <button className="icon-btn" onClick={() => setWeek(week + 1)} aria-label="Next week">
+            <Icon name="right" size={20} stroke={2.2} />
+          </button>
+        </div>
+      )}
+
       {mode === 'day' && (
         <div className="day-pills">
           {order.map((i) => (
@@ -70,13 +98,43 @@ export default function Schedule() {
         </div>
       )}
 
+      {mode === 'day' && studyCols[0].length > 0 && (
+        <div className="sched-study">
+          <h4 className="day-sub">📚 Study plan · {DAYS_LONG_MON[day]} {fmt(dateOf(day))}</h4>
+          {studyCols[0].map((i) => (
+            <StudyDayItem key={i.id} item={i} onOpen={() => openInStudy(i)} />
+          ))}
+        </div>
+      )}
+
       <div className="timetable" style={{ ['--cols' as string]: cols.length }}>
         {mode === 'week' && (
           <div className="tt-head">
             <span />
             {cols.map((i) => (
-              <span key={i} className={todayIdx === i ? 'today' : ''}>
+              <span key={i} className={todayIdx === i && week === 0 ? 'today' : ''}>
                 {DAYS_MON[i]}
+                {showStudy && <small> {dateOf(i).getDate()}</small>}
+              </span>
+            ))}
+          </div>
+        )}
+        {mode === 'week' && studyCols.some((c) => c.length) && (
+          <div className="tt-study">
+            <span title="Study plan">📚</span>
+            {studyCols.map((list, n) => (
+              <span key={cols[n]}>
+                {list.map((i) => (
+                  <button
+                    key={i.id}
+                    className={`chip study ${i.status === 'done' ? 'struck' : ''}`}
+                    style={{ ['--c' as string]: statusMeta(i.status).color }}
+                    title={`${i.topic}\n${info(i)}\n${statusMeta(i.status).label}`}
+                    onClick={() => openInStudy(i)}
+                  >
+                    {i.topic}
+                  </button>
+                ))}
               </span>
             ))}
           </div>
