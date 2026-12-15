@@ -10,17 +10,16 @@ Everything stays on your device. You can also back it up to **your own** Google 
 
 ## Use it
 
-**On the web (any computer or phone):** open **https://jungcookgf.github.io/borafly/**
-- On iPhone: Safari → Share → **Add to Home Screen**.
-- On a computer (Chrome / Edge): the **install** icon in the address bar.
+Open **https://jungcookgf.github.io/borafly/**. It works on any computer, tablet or phone.
 
-**On a Mac, in the menu bar:** download **[Borafly-Mac.zip](https://github.com/jungcookgf/borafly/releases/latest/download/Borafly-Mac.zip)**
-1. Unzip it and drag **Borafly** to your **Applications** folder.
-2. Open it. A folder icon appears in the menu bar: click it to open Borafly, right-click it for Reload, Web size / Phone size and Quit.
-3. The first time, macOS may say it can't check the app (it isn't from the App Store). Go to
-   **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.
+**Install it as an app** (its own window and icon, no browser tabs):
+- **Chrome / Edge** (Mac, Windows, Chromebook): click the **Install** icon at the right of the address bar → **Install**.
+  It goes to your Dock / taskbar / Start menu. To remove it: **⋮ → Uninstall Borafly** in its window.
+- **Safari on Mac:** **File → Add to Dock**.
+- **iPhone / iPad:** Safari → **Share** → **Add to Home Screen**.
+- **Android:** Chrome → **⋮** → **Add to Home screen**.
 
-Works on macOS 13 Ventura or newer, Apple Silicon and Intel.
+It's always the newest version, and it needs internet to open.
 
 ## Your data
 
@@ -71,10 +70,9 @@ Needs [Node.js](https://nodejs.org) 20 or newer.
 npm install
 npm run dev                    # http://localhost:5190  (add ?seed for sample data)
 npm run build                  # the site, ready to publish, in dist/
-./macos/scripts/build-app.sh   # the Mac menu bar app (needs Xcode)
 ```
 
-Made with React, TypeScript and Vite. The menu bar app is SwiftUI/AppKit.
+Made with React, TypeScript and Vite.
 
 ## License
 
