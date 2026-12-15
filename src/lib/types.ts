@@ -155,6 +155,8 @@ export interface Settings {
   examName?: string
   examDate?: string // YYYY-MM-DD
   hideStudyInCalendar?: boolean // study plan rows with a date show on Calendar + Schedule unless this is on
+  studyColorBy?: 'subject' | 'discipline' | 'module' | 'status' // what gives a study chip its colour (default module)
+  studyColors?: Record<string, string> // chosen colours, by name ("biologia" → "#C8F0D8")
 }
 
 export interface State {

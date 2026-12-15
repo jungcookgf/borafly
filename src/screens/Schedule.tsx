@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useStore } from '../lib/store'
 import type { ScheduleBlock } from '../lib/types'
 import { addDays, DAYS_LONG_MON, DAYS_MON, download, fmtTime, monIndex, textOn, toMinutes, uid, ymd } from '../lib/utils'
-import { StudyDayItem, studyOn, useOpenInStudy, useStudyInfo } from '../components/StudyItems'
+import { StudyColorsSheet, StudyDayItem, studyOn, useOpenInStudy, useStudyColors, useStudyInfo } from '../components/StudyItems'
 import { statusMeta } from '../lib/study'
 import { buildIcs } from '../lib/ics'
 import { Icon } from '../components/Icon'
@@ -43,6 +43,8 @@ export default function Schedule() {
   const [week, setWeek] = useState(0) // 0 = this week, 1 = next…
   const openInStudy = useOpenInStudy()
   const info = useStudyInfo()
+  const { colorOf } = useStudyColors()
+  const [coloursOpen, setColoursOpen] = useState(false)
   const monday = addDays(new Date(), -todayIdx + week * 7)
   const dateOf = (i: number) => (sundayFirst && i === 6 ? addDays(monday, -1) : addDays(monday, i))
   const showStudy = !state.settings.hideStudyInCalendar && state.study.some((i) => i.due)
@@ -84,6 +86,9 @@ export default function Schedule() {
           </button>
           <button className="icon-btn" onClick={() => setWeek(week + 1)} aria-label="Next week">
             <Icon name="right" size={20} stroke={2.2} />
+          </button>
+          <button className="icon-btn colours-btn" onClick={() => setColoursOpen(true)} title="Study colours" aria-label="Study colours">
+            <Icon name="palette" size={20} stroke={2} />
           </button>
         </div>
       )}
@@ -128,7 +133,7 @@ export default function Schedule() {
                   <button
                     key={i.id}
                     className={`chip study ${i.status === 'done' ? 'struck' : ''}`}
-                    style={{ ['--c' as string]: statusMeta(i.status).color }}
+                    style={{ background: colorOf(i), color: textOn(colorOf(i)) }}
                     title={`${i.topic}\n${info(i)}\n${statusMeta(i.status).label}`}
                     onClick={() => openInStudy(i)}
                   >
@@ -197,6 +202,7 @@ export default function Schedule() {
         <Icon name="plus" size={34} stroke={2} />
       </button>
 
+      <StudyColorsSheet open={coloursOpen} onClose={() => setColoursOpen(false)} />
       <BlockSheet
         open={sheet.open}
         block={sheet.block}

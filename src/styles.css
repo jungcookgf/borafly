@@ -472,7 +472,7 @@ input[type='date'].no-date:not(:focus)::-webkit-datetime-edit { color: transpare
 .study-table tr.drop-after td { box-shadow: inset 0 -3px 0 var(--ink); }
 
 /* study plan rows on the Calendar + Schedule */
-.chip.study { background: #fff; color: var(--ink); border: 1px solid rgba(0, 0, 0, .14); border-left: 4px solid var(--c); }
+.chip.study { border: 1px solid rgba(0, 0, 0, .16); }
 .struck { text-decoration: line-through; opacity: .55; }
 .sq-btn.off { background: #fff; color: var(--ink); border: 2px solid var(--ink); }
 .study-item { cursor: pointer; }
@@ -486,8 +486,11 @@ input[type='date'].no-date:not(:focus)::-webkit-datetime-edit { color: transpare
 .tt-study > span:first-child { align-items: center; font-size: 16px; }
 .tt-study > span + span { border-left: 1px solid #ece8dd; }
 .tt-study .chip { text-align: left; font-size: 12px; padding: 2px 5px; cursor: pointer; }
-.tt-study .chip:hover { background: #fff0f5; }
+.tt-study .chip:hover { filter: brightness(.95); outline: 1.5px solid var(--ink); }
 .sched-study { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; }
 .sched-study .day-sub { margin: 0; }
 .study-table tr.flash td { animation: row-flash 2.2s ease; }
 @keyframes row-flash { 0%, 60% { background: var(--yellow, #ffe14d); } 100% { background: transparent; } }
+.colour-by { align-self: flex-start; }
+.colour-row { display: flex; flex-direction: column; gap: 10px; }
+.colours-btn { margin-left: 4px; }

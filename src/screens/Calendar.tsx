@@ -6,7 +6,7 @@ import { parseIcs } from '../lib/ics'
 import { pullFromGoogle, removeEventFromGoogle, saveEventToGoogle } from '../lib/calendarSync'
 import { Icon } from '../components/Icon'
 import { ColorPicker, Field, Sheet, Toggle, toast } from '../components/ui'
-import { StudyDayItem, studyOn, useOpenInStudy } from '../components/StudyItems'
+import { StudyColorsSheet, StudyDayItem, studyOn, useOpenInStudy, useStudyColors } from '../components/StudyItems'
 import { statusMeta } from '../lib/study'
 
 export function eventsOn(events: CalEvent[], day: string) {
@@ -33,6 +33,8 @@ export default function Calendar() {
   const dayNames = sundayFirst ? ['Sun', ...DAYS_MON.slice(0, 6)] : DAYS_MON
   const today = todayYmd()
   const showStudy = !state.settings.hideStudyInCalendar
+  const { colorOf } = useStudyColors()
+  const [coloursOpen, setColoursOpen] = useState(false)
   const toggleStudy = () => {
     update((s) => ({ ...s, settings: { ...s.settings, hideStudyInCalendar: showStudy } }))
     toast(showStudy ? 'Study plan hidden from the calendar' : 'Study plan rows with a date are on the calendar')
@@ -119,7 +121,7 @@ export default function Calendar() {
                   </span>
                 ))}
                 {study.slice(0, room).map((i) => (
-                  <span key={i.id} className={`chip study ${i.status === 'done' ? 'struck' : ''}`} style={{ ['--c' as string]: statusMeta(i.status).color }}>
+                  <span key={i.id} className={`chip study ${i.status === 'done' ? 'struck' : ''}`} style={{ background: colorOf(i), color: textOn(colorOf(i)) }} title={`${i.topic} · ${statusMeta(i.status).label}`}>
                     {i.topic}
                   </span>
                 ))}
@@ -146,6 +148,11 @@ export default function Calendar() {
         >
           <Icon name="book" size={28} stroke={2} />
         </button>
+        {showStudy && (
+          <button className="sq-btn" onClick={() => setColoursOpen(true)} title="Study colours" aria-label="Study colours">
+            <Icon name="palette" size={28} stroke={2} />
+          </button>
+        )}
         <span className="grow" />
         <button className="btn cal-add" onClick={() => setEventSheet({ open: true, date: today })}>
           <Icon name="plus" size={24} stroke={2.2} /> Event
@@ -158,6 +165,7 @@ export default function Calendar() {
         onPick={(e) => setEventSheet({ open: true, event: e })}
         onAdd={(date) => setEventSheet({ open: true, date })}
       />
+      <StudyColorsSheet open={coloursOpen} onClose={() => setColoursOpen(false)} />
       <EventSheet
         open={eventSheet.open}
         event={eventSheet.event}
