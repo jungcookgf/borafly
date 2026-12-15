@@ -30,6 +30,15 @@ Borafly lives in your menu bar: click the folder icon and it drops down; right-c
 Works on macOS 13 Ventura or newer, Apple Silicon and Intel. It keeps its own data, separate from your browser:
 sign in with Google in it to bring your things.
 
+**Windows tray app (beta):** download **[Borafly-Windows.zip](https://github.com/jungcookgf/borafly/releases/latest/download/Borafly-Windows.zip)**.
+Borafly lives in the tray, next to the clock: click the pink folder and it pops up; right-click it for Reload,
+Web size / Phone size, **Start with Windows** and Quit.
+1. Unzip it and put **Borafly.exe** anywhere you like (for example in Documents), then open it. Nothing to install.
+2. Windows may say *"Windows protected your PC"* (the app isn't signed by a company): click **More info → Run anyway**.
+3. If you don't see the folder next to the clock, click **^** and drag it onto the taskbar.
+
+Works on Windows 10 and 11 (64-bit). It keeps its own data: sign in with Google in it to bring your things.
+
 ## Your data
 
 Borafly has **no server and no account**. Your things are saved in your browser on that device.
@@ -80,9 +89,10 @@ npm install
 npm run dev                    # http://localhost:5190  (add ?seed for sample data)
 npm run build                  # the site, ready to publish, in dist/
 ./macos/scripts/build-app.sh   # the Mac menu bar app (needs Xcode)
+# the Windows app (windows/) is built by GitHub Actions: .github/workflows/windows.yml
 ```
 
-Made with React, TypeScript and Vite. The menu bar app is SwiftUI/AppKit.
+Made with React, TypeScript and Vite. The menu bar app is SwiftUI/AppKit; the Windows app is C# with WebView2.
 
 ## License
 
