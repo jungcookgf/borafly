@@ -109,6 +109,7 @@ export interface StudyItem {
   questions?: number // practice questions done
   correct?: number // …and how many were right
   notes?: string
+  order?: number // position in the sheet when you drag rows (missing = after the ordered ones, by date added)
   createdAt: number
 }
 

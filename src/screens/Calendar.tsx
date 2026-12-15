@@ -316,7 +316,7 @@ export function EventSheet({
           <input type="date" className="input" value={d.date} onChange={(e) => set({ date: e.target.value })} />
         </Field>
         <Field label="Ends (optional)">
-          <input type="date" className="input" value={d.endDate ?? ''} min={d.date} onChange={(e) => set({ endDate: e.target.value || undefined })} />
+          <input type="date" className={`input ${d.endDate ? '' : 'no-date'}`} value={d.endDate ?? ''} min={d.date} onChange={(e) => set({ endDate: e.target.value || undefined })} />
         </Field>
       </div>
       {!d.allDay && (

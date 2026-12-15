@@ -192,7 +192,7 @@ export function TodoSheet({
           </select>
         </Field>
         <Field label="Due date">
-          <input type="date" className="input" value={draft.due ?? ''} onChange={(e) => set({ due: e.target.value || undefined })} />
+          <input type="date" className={`input ${draft.due ? '' : 'no-date'}`} value={draft.due ?? ''} onChange={(e) => set({ due: e.target.value || undefined })} />
         </Field>
       </div>
 

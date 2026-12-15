@@ -6,7 +6,7 @@ import { PASTE_COLUMNS, parsePastedRows, statusMeta, STATUSES, studyCsv } from '
 import { Icon } from '../components/Icon'
 import { Field, Menu, Sheet, toast } from '../components/ui'
 
-type SortKey = 'created' | 'subject' | 'discipline' | 'module' | 'topic' | 'material' | 'status' | 'due'
+type SortKey = 'manual' | 'subject' | 'discipline' | 'module' | 'topic' | 'material' | 'status' | 'due'
 const COLS: { key: SortKey; label: string; cls: string }[] = [
   { key: 'subject', label: 'Subject', cls: 'c-subject' },
   { key: 'discipline', label: 'Discipline', cls: 'c-disc' },
@@ -40,7 +40,7 @@ export default function Study() {
   const [statusFilter, setStatusFilter] = useState<StudyStatus | 'all'>('all')
   const [subject, setSubject] = useState<string>(() => sessionStorage.getItem('study-subject') ?? '')
   const [q, setQ] = useState('')
-  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'created', dir: 1 })
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'manual', dir: 1 })
   const [edit, setEdit] = useState<StudyItem | null>(null)
   const [pasteOpen, setPasteOpen] = useState(false)
   const [nameDialog, setNameDialog] = useState<{ mode: 'new' | 'rename'; value: string } | null>(null)
@@ -129,6 +129,25 @@ export default function Study() {
   const inSheet = state.study.filter((i) => sheetOf(i) === sheet.id)
   const scoped = inSheet.filter((i) => !subject || i.courseId === subject)
 
+  // "my order": the order you dragged the rows into; rows never dragged go after, by date added
+  const manual = (a: StudyItem, b: StudyItem) => (a.order ?? Infinity) - (b.order ?? Infinity) || a.createdAt - b.createdAt
+  const sortList = (list: StudyItem[], by = sort) => {
+    const val = (i: StudyItem): string | number => {
+      switch (by.key) {
+        case 'subject': return courseName(i.courseId).toLowerCase()
+        case 'status': return STATUSES.findIndex((s) => s.value === i.status)
+        case 'due': return i.due ?? '9999'
+        case 'manual': return 0
+        default: return (i[by.key] ?? '').toLowerCase()
+      }
+    }
+    return [...list].sort((a, b) => {
+      const x = val(a)
+      const y = val(b)
+      return (x < y ? -1 : x > y ? 1 : manual(a, b)) * by.dir
+    })
+  }
+
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase()
     const list = scoped.filter(
@@ -137,22 +156,82 @@ export default function Study() {
         (!needle ||
           [courseName(i.courseId), i.discipline, i.module, i.topic, i.material, i.notes].some((v) => v?.toLowerCase().includes(needle))),
     )
-    const val = (i: StudyItem): string | number => {
-      switch (sort.key) {
-        case 'subject': return courseName(i.courseId).toLowerCase()
-        case 'status': return STATUSES.findIndex((s) => s.value === i.status)
-        case 'due': return i.due ?? '9999'
-        case 'created': return i.createdAt
-        default: return (i[sort.key] ?? '').toLowerCase()
-      }
-    }
-    return [...list].sort((a, b) => {
-      const x = val(a)
-      const y = val(b)
-      return (x < y ? -1 : x > y ? 1 : a.createdAt - b.createdAt) * sort.dir
-    })
+    return sortList(list)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.study, state.courses, statusFilter, subject, q, sort, sheet.id])
+
+  // save a new order for the whole sheet (works with filters on: hidden rows keep their place)
+  const saveOrder = (list: StudyItem[]) => {
+    const pos = new Map(list.map((i, n) => [i.id, n]))
+    update((s) => ({ ...s, study: s.study.map((i) => (pos.has(i.id) ? { ...i, order: pos.get(i.id) } : i)) }))
+    setSort({ key: 'manual', dir: 1 })
+  }
+  const moveRow = (from: string, to: string, after: boolean) => {
+    const list = sortList(inSheet) // start from what you see now (even if sorted by a column)
+    const a = list.findIndex((i) => i.id === from)
+    if (a < 0) return
+    const [moved] = list.splice(a, 1)
+    const b = list.findIndex((i) => i.id === to)
+    if (b < 0) return
+    list.splice(after ? b + 1 : b, 0, moved)
+    saveOrder(list)
+  }
+  const orderByDate = () => {
+    saveOrder(sortList(inSheet, { key: 'due', dir: 1 }))
+    toast('Rows put in date order · drag ⋮⋮ to fine-tune')
+  }
+
+  // drag a row by its ⋮⋮ handle (mouse, trackpad or finger)
+  const tbodyRef = useRef<HTMLTableSectionElement>(null)
+  const [rowDrag, setRowDrag] = useState<{ id: string; over: string | null; after: boolean } | null>(null)
+  const pointerY = useRef(0)
+  const findTarget = (y: number) => {
+    const trs = [...(tbodyRef.current?.querySelectorAll<HTMLTableRowElement>('tr[data-id]') ?? [])]
+    for (const tr of trs) {
+      const r = tr.getBoundingClientRect()
+      if (y < r.top + r.height / 2) return { over: tr.dataset.id!, after: false }
+    }
+    const last = trs[trs.length - 1]
+    return last ? { over: last.dataset.id!, after: true } : { over: null, after: false }
+  }
+  useEffect(() => {
+    if (!rowDrag) return
+    // scroll the page when you hold the row near the top or bottom of the window
+    let raf = 0
+    const tick = () => {
+      const y = pointerY.current
+      const edge = 70
+      const speed = y < edge ? -(edge - y) / 4 : y > innerHeight - edge ? (y - (innerHeight - edge)) / 4 : 0
+      if (speed) {
+        scrollBy(0, speed)
+        const t = findTarget(y)
+        setRowDrag((d) => (d && (d.over !== t.over || d.after !== t.after) ? { ...d, ...t } : d))
+      }
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [!!rowDrag])
+  const gripProps = (id: string) => ({
+    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (e.button !== 0) return
+      e.preventDefault()
+      e.currentTarget.setPointerCapture(e.pointerId)
+      pointerY.current = e.clientY
+      setRowDrag({ id, over: null, after: false })
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      if (!rowDrag) return
+      pointerY.current = e.clientY
+      const t = findTarget(e.clientY)
+      if (t.over !== rowDrag.over || t.after !== rowDrag.after) setRowDrag({ ...rowDrag, ...t })
+    },
+    onPointerUp: () => {
+      if (rowDrag?.over && rowDrag.over !== rowDrag.id) moveRow(rowDrag.id, rowDrag.over, rowDrag.after)
+      setRowDrag(null)
+    },
+    onPointerCancel: () => setRowDrag(null),
+  })
 
   // autocomplete lists, like a spreadsheet remembering what you typed
   const uniq = (vals: (string | undefined)[]) => [...new Set(vals.filter((v): v is string => !!v?.trim()))].sort()
@@ -212,7 +291,8 @@ export default function Study() {
               onClick: () => download(new Blob([studyCsv(rows, state.courses)], { type: 'text/csv' }), `${sheet.name}.csv`),
             },
             { label: `Rename “${sheet.name}”`, onClick: () => setNameDialog({ mode: 'rename', value: sheet.name }) },
-            { label: 'Sort by date added', onClick: () => setSort({ key: 'created', dir: 1 }) },
+            { label: 'Put rows in date order', onClick: orderByDate },
+            { label: 'Show my order (drag ⋮⋮ to move rows)', onClick: () => setSort({ key: 'manual', dir: 1 }) },
             { label: `Delete “${sheet.name}”`, onClick: deleteSheet, danger: true },
           ]}
         />
@@ -312,6 +392,7 @@ export default function Study() {
         <table className="study-table">
           <thead>
             <tr>
+              <th className="c-grip" title="Drag ⋮⋮ to move a row" onClick={() => setSort({ key: 'manual', dir: 1 })} />
               {COLS.map((c) => (
                 <th key={c.key} className={c.cls} onClick={() => sortBy(c.key)}>
                   {c.label}
@@ -322,11 +403,28 @@ export default function Study() {
               <th className="c-act" />
             </tr>
           </thead>
-          <tbody>
+          <tbody ref={tbodyRef}>
             {rows.map((i) => {
               const late = i.due && i.status !== 'done' && i.due < todayYmd()
               return (
-                <tr key={i.id} className={i.status === 'done' ? 'is-done' : ''}>
+                <tr
+                  key={i.id}
+                  data-id={i.id}
+                  className={[
+                    i.status === 'done' && 'is-done',
+                    rowDrag?.id === i.id && 'dragging',
+                    rowDrag && rowDrag.over === i.id && rowDrag.over !== rowDrag.id && (rowDrag.after ? 'drop-after' : 'drop-before'),
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                >
+                  <td className="c-grip">
+                    <button className="grip" aria-label="Drag to move this row" title="Drag to move" {...gripProps(i.id)}>
+                      <svg viewBox="0 0 10 16" width="10" height="16" aria-hidden>
+                        {[3, 8, 13].map((y) => [3, 7].map((x) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.4" fill="currentColor" />))}
+                      </svg>
+                    </button>
+                  </td>
                   <td className="c-subject">
                     <select className="cell" value={i.courseId ?? ''} onChange={(e) => patch(i.id, { courseId: e.target.value || undefined })}>
                       <option value="">—</option>
@@ -352,8 +450,8 @@ export default function Study() {
                   <td className="c-status">
                     <StatusSelect value={i.status} onChange={(status) => patch(i.id, { status })} />
                   </td>
-                  <td className={`c-due ${late ? 'late' : ''}`}>
-                    <input type="date" className="cell" value={i.due ?? ''} onChange={(e) => patch(i.id, { due: e.target.value || undefined })} />
+                  <td className={`c-due ${late ? 'late' : ''} ${i.due ? '' : 'no-date'}`}>
+                    <input type="date" className={`cell ${i.due ? '' : 'no-date'}`} value={i.due ?? ''} onChange={(e) => patch(i.id, { due: e.target.value || undefined })} />
                   </td>
                   <td className="c-q">
                     <span className="q-cell">
@@ -494,7 +592,7 @@ function RowSheet({ item, onClose, onDelete }: { item: StudyItem | null; onClose
           <input className="input" list="dl-mat" value={live.material ?? ''} onChange={(e) => set({ material: e.target.value })} />
         </Field>
         <Field label="Date">
-          <input type="date" className="input" value={live.due ?? ''} onChange={(e) => set({ due: e.target.value || undefined })} />
+          <input type="date" className={`input ${live.due ? '' : 'no-date'}`} value={live.due ?? ''} onChange={(e) => set({ due: e.target.value || undefined })} />
         </Field>
         <Field label="Questions (right / total)">
           <span className="row-gap">
