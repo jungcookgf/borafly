@@ -21,6 +21,15 @@ Open **https://jungcookgf.github.io/borafly/**. It works on any computer, tablet
 
 It's always the newest version, and it needs internet to open.
 
+**Mac menu bar app:** download **[Borafly-Mac.zip](https://github.com/jungcookgf/borafly/releases/latest/download/Borafly-Mac.zip)**.
+Borafly lives in your menu bar: click the folder icon and it drops down; right-click it for Reload, Web size / Phone size and Quit.
+1. Unzip it and drag **Borafly** to your **Applications** folder, then open it.
+2. The first time, macOS may say it can't check the app (it isn't from the App Store). Go to
+   **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.
+
+Works on macOS 13 Ventura or newer, Apple Silicon and Intel. It keeps its own data, separate from your browser:
+sign in with Google in it to bring your things.
+
 ## Your data
 
 Borafly has **no server and no account**. Your things are saved in your browser on that device.
@@ -70,9 +79,10 @@ Needs [Node.js](https://nodejs.org) 20 or newer.
 npm install
 npm run dev                    # http://localhost:5190  (add ?seed for sample data)
 npm run build                  # the site, ready to publish, in dist/
+./macos/scripts/build-app.sh   # the Mac menu bar app (needs Xcode)
 ```
 
-Made with React, TypeScript and Vite.
+Made with React, TypeScript and Vite. The menu bar app is SwiftUI/AppKit.
 
 ## License
 
